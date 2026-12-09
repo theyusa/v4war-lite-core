@@ -1,0 +1,79 @@
+name: Build V4WarLiteCore AAR
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go 1.27
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: true
+          cache-dependency-path: core/go.sum
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android NDK 28.2.13676358
+        run: |
+          set -euo pipefail
+          echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Install gomobile v0.1.13
+        run: |
+          set -euo pipefail
+          go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.13
+          go install github.com/sagernet/gomobile/cmd/gobind@v0.1.13
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Run adblock race tests
+        working-directory: core
+        run: go test -race -v ./adblock/...
+
+      - name: Build V4WarLiteCore.aar
+        run: |
+          set -euo pipefail
+          sed -i 's/\r$//' script/*.sh
+          chmod +x script/*.sh
+          DEST="$GITHUB_WORKSPACE/dist" bash script/build_android.sh
+
+      - name: Generate sing-box.json schema
+        run: |
+          set -euo pipefail
+          bash script/gen_schema.sh "$GITHUB_WORKSPACE/dist/sing-box.json"
+
+      - name: Verify AAR and schema
+        run: |
+          set -euo pipefail
+          test -s dist/V4WarLiteCore.aar
+          unzip -l dist/V4WarLiteCore.aar > "$RUNNER_TEMP/aar.txt"
+          unzip -p dist/V4WarLiteCore.aar classes.jar > "$RUNNER_TEMP/classes.jar"
+          unzip -l "$RUNNER_TEMP/classes.jar" > "$RUNNER_TEMP/classes.txt"
+          grep -q 'io/v4war/mobile/Mobile.class' "$RUNNER_TEMP/classes.txt"
+          grep -q 'io/v4war/mobile/AdBlockLogCallback.class' "$RUNNER_TEMP/classes.txt"
+          grep -q 'go/Seq.class' "$RUNNER_TEMP/classes.txt"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            grep -q "jni/$abi/libv4war.so" "$RUNNER_TEMP/aar.txt" \
+              || { echo "::error::Missing jni/$abi/libv4war.so"; exit 1; }
+          done
+          python3 -c 'import json, sys; json.load(open(sys.argv[1]))' dist/sing-box.json
+
+      - name: Upload dist artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: v4war-lite-core-dist
+          path: |
+            dist/V4WarLiteCore.aar
+            dist/sing-box.json
