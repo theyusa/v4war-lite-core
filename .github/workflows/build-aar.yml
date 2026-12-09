@@ -75,13 +75,13 @@ jobs:
           for abi in arm64-v8a x86_64; do
             unzip -p dist/V4WarLiteCore.aar "jni/$abi/libv4war.so" > "$RUNNER_TEMP/libv4war_${abi}.so"
             "$READELF" -lW "$RUNNER_TEMP/libv4war_${abi}.so" | python3 -c '
-import sys
-loads = [line.split() for line in sys.stdin if "LOAD" in line]
-assert loads, "No LOAD segments found"
-aligns = [int(cols[-1], 16) for cols in loads]
-assert all(a >= 0x4000 for a in aligns), f"Expected >= 16KB align, got {[hex(a) for a in aligns]}"
-print("16KB alignment verified:", [hex(a) for a in aligns])
-'
+            import sys
+            loads = [line.split() for line in sys.stdin if "LOAD" in line]
+            assert loads, "No LOAD segments found"
+            aligns = [int(cols[-1], 16) for cols in loads]
+            assert all(a >= 0x4000 for a in aligns), f"Expected >= 16KB align, got {[hex(a) for a in aligns]}"
+            print("16KB alignment verified:", [hex(a) for a in aligns])
+            '
           done
           python3 -c 'import json, sys; json.load(open(sys.argv[1]))' dist/sing-box.json
 
