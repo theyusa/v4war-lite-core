@@ -202,9 +202,9 @@ require (
 	zombiezen.com/go/capnproto2 v2.18.2+incompatible // indirect
 )
 
-replace github.com/xtls/xray-core => github.com/theyusa/xray-core v0.0.0-20261209143848-48a19f94c6b0
+replace github.com/xtls/xray-core => github.com/theyusa/v4war-xray-core v0.0.0-20261209192743-2662a3e95d90
 
-replace github.com/sagernet/sing-box => github.com/theyusa/v4war-sing-box v0.0.0-20261209144659-fba2a031a5d3
+replace github.com/sagernet/sing-box => github.com/theyusa/v4war-sing-box v0.0.0-20261209193000-a5232062d1ba
 
 replace github.com/sagernet/wireguard-go => github.com/Leadaxe/wireguard-go-awg2-lx v0.0.0-20261203114056-ab64027f4b8b
 

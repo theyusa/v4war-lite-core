@@ -1,0 +1,171 @@
+name: Sync Core Forks
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync-cores:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go 1.27
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: true
+          cache-dependency-path: core/go.sum
+
+      - name: Check upstream core fork HEADs
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          XRAY_SHA=$(gh api repos/theyusa/v4war-xray-core/commits/main --jq .sha)
+          SINGBOX_SHA=$(gh api repos/theyusa/v4war-sing-box/commits/main --jq .sha)
+          XRAY_SHORT=${XRAY_SHA:0:12}
+          SINGBOX_SHORT=${SINGBOX_SHA:0:12}
+          echo "xray_sha=$XRAY_SHA" >> "$GITHUB_OUTPUT"
+          echo "singbox_sha=$SINGBOX_SHA" >> "$GITHUB_OUTPUT"
+
+          if grep -q "github.com/theyusa/v4war-xray-core .*-${XRAY_SHORT}" core/go.mod && \
+             grep -q "github.com/theyusa/v4war-sing-box .*-${SINGBOX_SHORT}" core/go.mod; then
+            echo "needs_update=false" >> "$GITHUB_OUTPUT"
+            echo "core/go.mod already matches xray=$XRAY_SHORT and sing-box=$SINGBOX_SHORT"
+          else
+            echo "needs_update=true" >> "$GITHUB_OUTPUT"
+            echo "Update needed: xray=$XRAY_SHORT sing-box=$SINGBOX_SHORT"
+          fi
+
+      - name: Update core/go.mod and core/go.sum
+        if: steps.check.outputs.needs_update == 'true'
+        working-directory: core
+        env:
+          GOPROXY: direct
+        run: |
+          set -euo pipefail
+          go mod edit \
+            -replace="github.com/xtls/xray-core=github.com/theyusa/v4war-xray-core@${{ steps.check.outputs.xray_sha }}" \
+            -replace="github.com/sagernet/sing-box=github.com/theyusa/v4war-sing-box@${{ steps.check.outputs.singbox_sha }}"
+          go mod tidy
+
+      - name: Run adblock race tests
+        if: steps.check.outputs.needs_update == 'true'
+        working-directory: core
+        run: go test -race -count=1 ./adblock/...
+
+      - name: Setup Java 17
+        if: steps.check.outputs.needs_update == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android NDK 28.2.13676358
+        if: steps.check.outputs.needs_update == 'true'
+        run: |
+          set -euo pipefail
+          echo y | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Install gomobile v0.1.13
+        if: steps.check.outputs.needs_update == 'true'
+        run: |
+          set -euo pipefail
+          go install github.com/sagernet/gomobile/cmd/gomobile@v0.1.13
+          go install github.com/sagernet/gomobile/cmd/gobind@v0.1.13
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Build V4WarLiteCore.aar
+        if: steps.check.outputs.needs_update == 'true'
+        run: |
+          set -euo pipefail
+          sed -i 's/\r$//' script/*.sh
+          chmod +x script/*.sh
+          DEST="$GITHUB_WORKSPACE/dist" bash script/build_android.sh
+
+      - name: Generate sing-box.json schema
+        if: steps.check.outputs.needs_update == 'true'
+        run: |
+          set -euo pipefail
+          bash script/gen_schema.sh "$GITHUB_WORKSPACE/dist/sing-box.json"
+
+      - name: Verify AAR, 16KB alignment, and schema
+        if: steps.check.outputs.needs_update == 'true'
+        run: |
+          set -euo pipefail
+          test -s dist/V4WarLiteCore.aar
+          unzip -l dist/V4WarLiteCore.aar > "$RUNNER_TEMP/aar.txt"
+          unzip -p dist/V4WarLiteCore.aar classes.jar > "$RUNNER_TEMP/classes.jar"
+          unzip -l "$RUNNER_TEMP/classes.jar" > "$RUNNER_TEMP/classes.txt"
+          grep -q 'io/v4war/mobile/Mobile.class' "$RUNNER_TEMP/classes.txt"
+          grep -q 'io/v4war/mobile/AdBlockLogCallback.class' "$RUNNER_TEMP/classes.txt"
+          grep -q 'go/Seq.class' "$RUNNER_TEMP/classes.txt"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            grep -q "jni/$abi/libv4war.so" "$RUNNER_TEMP/aar.txt" \
+              || { echo "::error::Missing jni/$abi/libv4war.so"; exit 1; }
+          done
+          READELF="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          for abi in arm64-v8a x86_64; do
+            unzip -p dist/V4WarLiteCore.aar "jni/$abi/libv4war.so" > "$RUNNER_TEMP/libv4war_${abi}.so"
+            "$READELF" -lW "$RUNNER_TEMP/libv4war_${abi}.so" | python3 -c '
+import sys
+loads = [line.split() for line in sys.stdin if "LOAD" in line]
+assert loads, "No LOAD segments found"
+aligns = [int(cols[-1], 16) for cols in loads]
+assert all(a >= 0x4000 for a in aligns), f"Expected >= 16KB align, got {[hex(a) for a in aligns]}"
+print("16KB alignment verified:", [hex(a) for a in aligns])
+'
+          done
+          python3 -c 'import json, sys; json.load(open(sys.argv[1]))' dist/sing-box.json
+
+      - name: Commit, push, and publish AAR release
+        if: steps.check.outputs.needs_update == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain core/go.mod core/go.sum)" ]; then
+            echo "No changes to core/go.mod or core/go.sum."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add core/go.mod core/go.sum
+          git commit -m "chore(core): sync v4war-xray-core (${{ steps.check.outputs.xray_sha }}) and v4war-sing-box (${{ steps.check.outputs.singbox_sha }})"
+          git push origin HEAD:main
+          NEW_SHA=$(git rev-parse HEAD)
+          TAG="aar-${NEW_SHA}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/V4WarLiteCore.aar dist/sing-box.json --clobber
+          else
+            gh release create "$TAG" dist/V4WarLiteCore.aar dist/sing-box.json \
+              --title "$TAG" \
+              --notes "V4WarLiteCore AAR and sing-box schema built from ${NEW_SHA}." \
+              --target "$NEW_SHA"
+          fi
+
+      - name: Report failure via deduplicated issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TITLE="[sync-cores] Failed to sync core dependencies"
+          BODY="Automated core sync failed in run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} (xray: \`${{ steps.check.outputs.xray_sha || 'unknown' }}\`, sing-box: \`${{ steps.check.outputs.singbox_sha || 'unknown' }}\`)."
+          EXISTING=$(gh issue list -R "${{ github.repository }}" --state open --search "in:title \"${TITLE}\"" --json number -q '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" -R "${{ github.repository }}" --body "$BODY"
+          else
+            gh issue create -R "${{ github.repository }}" --title "$TITLE" --body "$BODY"
+          fi
