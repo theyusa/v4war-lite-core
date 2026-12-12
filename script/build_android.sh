@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-TAGS="with_lite_protocols,with_gvisor,with_quic,with_wireguard,with_utls,with_xhttp,with_clash_api,badlinkname,tfogo_checklinkname0"
+TAGS="with_lite_protocols,with_gvisor,with_quic,with_wireguard,with_awg,with_utls,with_xhttp,with_clash_api,badlinkname,tfogo_checklinkname0"
 TARGET="android/arm64,android/arm,android/amd64"
 DEST=${DEST:-$PWD/dist}
 
