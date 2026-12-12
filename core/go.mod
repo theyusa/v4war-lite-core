@@ -12,7 +12,7 @@ require (
 	github.com/sagernet/quic-go v0.66.0-sing-box-mod.1.0.20261130042949-65dfae751cb1
 	github.com/sagernet/sing v0.9.7-0.20261206004712-46da6330808e
 	github.com/sagernet/sing-box v1.14.8
-	github.com/sagernet/sing-tun v0.9.7-0.20261207093654-35c4fa56c3e7
+	github.com/sagernet/sing-tun v0.9.7-0.20261210153310-9920e8469dfc
 	github.com/xtls/xray-core v1.261109.0
 	golang.org/x/crypto v0.58.0
 	golang.org/x/net v0.62.0
@@ -204,7 +204,7 @@ require (
 
 replace github.com/xtls/xray-core => github.com/theyusa/v4war-xray-core v0.0.0-20261209192743-2662a3e95d90
 
-replace github.com/sagernet/sing-box => github.com/theyusa/v4war-sing-box v0.0.0-20261210094734-db87ce2ece75
+replace github.com/sagernet/sing-box => github.com/theyusa/v4war-sing-box v1.14.9-0.20261212162243-c20c9d7ee0f4
 
 replace github.com/sagernet/wireguard-go => github.com/Leadaxe/wireguard-go-awg2-lx v0.0.0-20261203114056-ab64027f4b8b
 

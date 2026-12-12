@@ -50,11 +50,6 @@ type WarpIdentity struct {
 	Reserved      string
 }
 
-type WireGuardKeyPair struct {
-	PrivateKey string
-	PublicKey  string
-}
-
 // Blocks for up to 10 s plus 10 s per API host, like rpc.WarpRegister.
 func WarpRegister(request *WarpRegisterRequest) (*WarpIdentity, error) {
 	if request == nil {
@@ -140,15 +135,4 @@ func boolOrder(value bool) int {
 		return 1
 	}
 	return 0
-}
-
-func GenerateWireGuardKeyPair() (*WireGuardKeyPair, error) {
-	privateKey, err := warp.GeneratePrivateKey()
-	if err != nil {
-		return nil, err
-	}
-	return &WireGuardKeyPair{
-		PrivateKey: privateKey.String(),
-		PublicKey:  privateKey.PublicKey().String(),
-	}, nil
 }

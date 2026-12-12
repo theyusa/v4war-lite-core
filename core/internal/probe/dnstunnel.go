@@ -20,7 +20,6 @@ import (
 // Matches the GUI's DnsTunnelStartupAllowanceMs: a DNS tunnel opens its session over many slow queries.
 const (
 	DNSTunnelStartupTimeout = 30 * time.Second
-	MasterDNSStartupTimeout = 90 * time.Second
 	finalMaskMinTimeout     = 10 * time.Second
 )
 
@@ -64,25 +63,12 @@ func maskRoute(mask *conf.FinalMask, udp bool) xrayProbeRoute {
 }
 
 func streamRoute(protocol string, s *conf.StreamConfig) xrayProbeRoute {
-	if strings.EqualFold(protocol, "wireguard") {
-		// Xray's WireGuard dials through the UDP masks whatever the stream network.
-		return maskRoute(s.FinalMask, true)
-	}
 	if network := cmp.Or(s.Method, s.Network); network != nil {
 		switch strings.ToLower(string(*network)) {
-		case "mkcp", "kcp", "hysteria":
-			return maskRoute(s.FinalMask, true)
-		case "masque":
-			udp := true
-			if s.TLSSettings != nil && s.TLSSettings.ALPN != nil {
-				alpn := *s.TLSSettings.ALPN
-				udp = !slices.Contains(alpn, "h2") || slices.Contains(alpn, "h3")
-			}
-			return maskRoute(s.FinalMask, udp)
-		case "xdrive", "xhttp", "splithttp":
+		case "xhttp", "splithttp":
 			r := maskRoute(s.FinalMask, usesH3(s))
 			http := cmp.Or(s.XHTTPSettings, s.SplitHTTPSettings)
-			if http == nil || strings.EqualFold(string(*network), "xdrive") {
+			if http == nil {
 				return r
 			}
 			if http.Extra != nil {

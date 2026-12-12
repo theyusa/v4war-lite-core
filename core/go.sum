@@ -379,8 +379,8 @@ github.com/tailscale/web-client-prebuilt v0.0.0-20250124233751-d4cd19a26976 h1:U
 github.com/tailscale/web-client-prebuilt v0.0.0-20250124233751-d4cd19a26976/go.mod h1:agQPE6y6ldqCOui2gkIh7ZMztTkIQKH049tv8siLuNQ=
 github.com/tc-hib/winres v0.2.1 h1:YDE0FiP0VmtRaDn7+aaChp1KiF4owBiJa5l964l5ujA=
 github.com/tc-hib/winres v0.2.1/go.mod h1:C/JaNhH3KBvhNKVbvdlDWkbMDO9H4fKKDaN7/07SSuk=
-github.com/theyusa/v4war-sing-box v0.0.0-20261210094734-db87ce2ece75 h1:SNLyfDrpw6NwD5LQPZ2jB2SwtSjDwyjLMwfJI4Fvm30=
-github.com/theyusa/v4war-sing-box v0.0.0-20261210094734-db87ce2ece75/go.mod h1:+XK8A7GOr+lpnJNbth5st+7GVNSpB6JepNOsE3P07Fw=
+github.com/theyusa/v4war-sing-box v1.14.9-0.20261212162243-c20c9d7ee0f4 h1:nqPrThH31Y+l8qNgno1/0cfCdLwQ9n87xmFIT+Xx0R8=
+github.com/theyusa/v4war-sing-box v1.14.9-0.20261212162243-c20c9d7ee0f4/go.mod h1:XExgXzD+G0W4r51bgp9e7IEl5K+NeF7+Tu6biw2Bj0Y=
 github.com/theyusa/v4war-xray-core v0.0.0-20261209192743-2662a3e95d90 h1:zyJbu7vfZvw/zVSkw4tJetWsobqjaaUpF4XbaD2KkEE=
 github.com/theyusa/v4war-xray-core v0.0.0-20261209192743-2662a3e95d90/go.mod h1:qOpfp0I7DlfhmEHyiv0OV+6jbalzb41EFGegv0UfzBE=
 github.com/tidwall/gjson v1.14.2/go.mod h1:/wbyibRr2FHMks5tjHJ5F8dMZh3AcwJEMf5vlfC0lxk=
